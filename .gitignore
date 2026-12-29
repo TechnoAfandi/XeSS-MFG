@@ -1,0 +1,9 @@
+# Third-party DLLs are downloaded by the installer, never committed
+*.dll
+*.download
+*.rar
+*.zip
+*.exe
+app/node_modules/
+app/dist/
+.remember/

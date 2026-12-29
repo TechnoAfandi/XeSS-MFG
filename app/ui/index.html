@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'">
+<title>XeSS MFG by Techno Afandi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="titlebar"></div>
+
+<aside class="rail">
+  <img class="rail-logo" src="logo.png" alt="Techno Afandi logo">
+  <h1>XeSS MFG</h1>
+  <p class="rail-text">Up to 4x frames in PC ports and games</p>
+  <nav aria-label="Steps">
+    <button class="step" data-view="game"><span class="step-n">1</span>Game</button>
+    <button class="step" data-view="settings" disabled><span class="step-n">2</span>Settings</button>
+    <button class="step" data-view="install" disabled><span class="step-n">3</span>Install</button>
+  </nav>
+  <button id="site" class="site">Made by Techno Afandi<span>technoafandi.com</span></button>
+</aside>
+
+<main>
+  <section id="view-game" class="view">
+    <div id="drop" class="drop">
+      <div>
+        <h2 id="drop-title">Drop your game here</h2>
+        <p id="drop-text">The main folder is best. The real game exe is found for you.</p>
+      </div>
+      <div class="row">
+        <button id="pick-folder" class="btn main">Choose folder</button>
+        <button id="pick-exe" class="btn">Choose exe</button>
+      </div>
+    </div>
+
+    <div id="recent" class="block" hidden>
+      <h3>Recent games</h3>
+      <div id="recent-list" class="list"></div>
+    </div>
+
+    <div id="found" class="found" hidden>
+      <div class="found-col">
+        <h3 id="exe-title">Game exe</h3>
+        <p id="exe-hint" class="soft"></p>
+        <div id="exe-list" class="list" role="radiogroup" aria-labelledby="exe-title"></div>
+      </div>
+      <div class="found-col">
+        <h3>Game check</h3>
+        <ul id="checks" class="log"></ul>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <p id="game-status" class="soft" role="status"></p>
+      <button id="to-settings" class="btn main" disabled>Continue to settings</button>
+    </footer>
+  </section>
+
+  <section id="view-settings" class="view" hidden>
+    <h2 class="game-name"></h2>
+
+    <div class="block">
+      <h3>Frames</h3>
+      <div id="frames" class="frames" role="radiogroup" aria-label="Frames">
+        <div class="frame real"><img src="logo.png" alt=""><span>Real</span></div>
+        <button class="frame" role="radio" data-frames="2"><img src="logo.png" alt=""><span>2x</span></button>
+        <button class="frame" role="radio" data-frames="3"><img src="logo.png" alt=""><span>3x</span></button>
+        <button class="frame" role="radio" data-frames="4"><img src="logo.png" alt=""><span>4x</span></button>
+      </div>
+      <p id="frames-text" class="soft"></p>
+    </div>
+
+    <div class="block">
+      <h3>Upscaler</h3>
+      <div id="upscalers" class="options" role="radiogroup" aria-label="Upscaler"></div>
+      <p id="rr-note" class="note" hidden></p>
+    </div>
+
+    <div class="block">
+      <h3>Make the extra frames from</h3>
+      <div id="inputs" class="options small" role="radiogroup" aria-label="Frame source"></div>
+      <p id="input-text" class="soft"></p>
+    </div>
+
+    <footer class="foot">
+      <button class="btn" data-go="game">Back</button>
+      <button id="to-install" class="btn main">Continue to install</button>
+    </footer>
+  </section>
+
+  <section id="view-install" class="view" hidden>
+    <h2 class="game-name"></h2>
+    <dl id="summary" class="summary"></dl>
+
+    <div id="done" class="done" hidden>
+      <h3 id="done-title"></h3>
+      <ol id="done-steps"></ol>
+      <p id="done-tip"></p>
+    </div>
+    <div id="failed" class="failed" hidden role="alert">
+      <h3>Not done</h3>
+      <p id="failed-text"></p>
+      <button id="admin" class="btn" hidden>Restart as administrator</button>
+    </div>
+
+    <div id="progress" class="block grow" hidden>
+      <h3>Details</h3>
+      <ul id="log" class="log"></ul>
+    </div>
+
+    <footer class="foot">
+      <button class="btn" data-go="settings">Back</button>
+      <button id="open-folder" class="btn">Open game folder</button>
+      <span class="space"></span>
+      <button id="uninstall" class="btn">Uninstall</button>
+      <button id="install" class="btn main">Install</button>
+    </footer>
+  </section>
+</main>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <h3 id="ask-title"></h3>
+  <ul id="ask-notes"></ul>
+  <div id="ask-buttons"></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
