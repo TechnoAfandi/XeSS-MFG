@@ -425,7 +425,9 @@ function Remove-Ours($dir) {
     $st = Get-Install $dir
     if (-not $st) { return }
     foreach ($n in $st.Files.Keys) {
-        $p = Join-Path $dir $n
+        # The marker is just a text file in the game folder: only ever delete DLLs inside that folder
+        $p = [IO.Path]::GetFullPath((Join-Path $dir $n))
+        if (-not (Test-Under $p ([IO.Path]::GetFullPath($dir))) -or [IO.Path]::GetExtension($p) -ne '.dll') { continue }
         if (-not (Test-Any $p)) { continue }
         if ((Get-Sha $p) -eq $st.Files[$n]) { Remove-Item -LiteralPath $p -Force }
         else { Write-Note "$n was changed since the install, left in place" }
@@ -703,14 +705,28 @@ function Install-Pack($game, $feat, $scan) {
         if ($dlss) { $copy[$dlss] = 'nvngx_dlss.dll' }
         $lines = @('optiscaler', "exe=$($game.File)", "proxy=$proxy", "input=$fgInput", "upscaler=$($feat.Upscaler)")
         $sums = @{}
-        foreach ($src in $copy.Keys) { $sums[$src] = Get-Sha $src; $lines += "file=$($sums[$src])|$($copy[$src])" }
+        # Pack files must match the pinned hash (the cache could have changed since it was checked);
+        # only the game's own DLSS file is hashed as it is.
+        $packRoot = [IO.Path]::GetFullPath($Pack)
+        foreach ($src in $copy.Keys) {
+            $full = [IO.Path]::GetFullPath($src)
+            if (Test-Under $full $packRoot) {
+                $rel = $full.Substring($packRoot.TrimEnd('\').Length + 1)
+                if (-not $DllSha.Contains($rel)) { throw "$rel is not a known pack file" }
+                $sums[$src] = $DllSha[$rel]
+            } else { $sums[$src] = Get-Sha $src }
+            $lines += "file=$($sums[$src])|$($copy[$src])"
+        }
         # Marker first, so a half finished copy can be undone
         [IO.File]::WriteAllLines((Join-Path $dir $Mark), [string[]]$lines)
         foreach ($n in 'D3D12_Optiscaler', $Fsr4Dir) { [void](New-Item -ItemType Directory -Path (Join-Path $dir $n) -Force) }
         foreach ($src in $copy.Keys) {
             $to = Join-Path $dir $copy[$src]
             Copy-Item -LiteralPath $src -Destination $to -Force
-            if ((Get-Sha $to) -ne $sums[$src]) { throw "$($copy[$src]) did not copy correctly" }
+            if ((Get-Sha $to) -ne $sums[$src]) {
+                Remove-Item -LiteralPath $to -Force -ErrorAction SilentlyContinue
+                throw "$($copy[$src]) does not match the pack, run the installer again to download it fresh"
+            }
         }
         $ini = [IO.File]::ReadAllText((Join-Path $Pack 'OptiScaler.ini'))
         foreach ($kv in @('FGInput', $fgInput), @('TargetProcessName', $game.File), @('InterpolationCount', $FgCount),
