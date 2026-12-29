@@ -420,14 +420,30 @@ function Get-Install($dir) {
     $st
 }
 
+# Every file the pack can put in a game folder (relative names, as written to the marker)
+$OurFiles = @($ProxyNames | Where-Object { $_ -like '*.dll' }) + 'libxess_fg.dll', 'libxell.dll', 'nvngx_dlss.dll',
+    'D3D12_Optiscaler\D3D12Core.dll', "$Fsr4Dir\amd_fidelityfx_upscaler_dx12.dll"
+# True if the file, or a folder between it and $dir, is a junction or symlink
+function Test-Linked($dir, $rel) {
+    $p = $dir
+    foreach ($part in $rel.Split('\')) {
+        $p = Join-Path $p $part
+        $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+        if ($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }
+    }
+    $false
+}
+
 # Deletes only files that are still exactly what we installed. A game update may have replaced some.
 function Remove-Ours($dir) {
     $st = Get-Install $dir
     if (-not $st) { return }
     foreach ($n in $st.Files.Keys) {
-        # The marker is just a text file in the game folder: only ever delete DLLs inside that folder
-        $p = [IO.Path]::GetFullPath((Join-Path $dir $n))
-        if (-not (Test-Under $p ([IO.Path]::GetFullPath($dir))) -or [IO.Path]::GetExtension($p) -ne '.dll') { continue }
+        # The marker is just a text file in the game folder (and this may run as admin): only delete names this
+        # installer creates, and never through a junction or symlink
+        if ($OurFiles -notcontains $n) { Write-Note "$n is not a pack file, left in place"; continue }
+        $p = Join-Path $dir $n
+        if (Test-Linked $dir $n) { Write-Note "$n is behind a link, left in place"; continue }
         if (-not (Test-Any $p)) { continue }
         if ((Get-Sha $p) -eq $st.Files[$n]) { Remove-Item -LiteralPath $p -Force }
         else { Write-Note "$n was changed since the install, left in place" }
