@@ -135,19 +135,11 @@ function Sync-PackFiles {
     })
     if ($need.Count -eq 0) { return }
     Write-Section 'Downloading the pack files (first time only, about 140 MB)'
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $err = Get-PackFiles $need
+    if ($err) { Stop-Tool "Could not download the pack files ($err). Check your internet connection and try again. Nothing was changed." }
     foreach ($n in $need) {
         $p = Join-Path $Pack $n
         $tmp = "$p.download"
-        [void](New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($p)) -Force)
-        $wc = New-Object Net.WebClient
-        $wc.Headers['User-Agent'] = 'XeSS-MFG'
-        try { $wc.DownloadFile($DllUrl + $n.Replace('\', '/'), $tmp) }
-        catch {
-            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-            Stop-Tool "Could not download $n. Check your internet connection and try again. Nothing was changed."
-        }
-        finally { $wc.Dispose() }
         if ((Get-Sha $tmp) -ne $DllSha[$n]) {
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
             Stop-Tool "$n did not pass its check after downloading. Nothing was changed. Try again later."
@@ -155,6 +147,92 @@ function Sync-PackFiles {
         Move-Item -LiteralPath $tmp -Destination $p -Force
         Write-Ok "$n downloaded and checked"
     }
+}
+
+# Progress of the first download. The app and the window version replace this with their own bar.
+function Show-Download($done, $total, $speed, [switch]$Final) {
+    $pct = if ($total -gt 0) { [int][Math]::Floor(100 * $done / $total) } else { 0 }
+    $fill = [int][Math]::Floor(30 * $pct / 100)
+    $bar = ('#' * $fill).PadRight(30, '.')
+    [Console]::Write(("`r    [{0}] {1,3}%  {2,5:N1} / {3:N1} MB  {4,5:N1} MB/s " -f $bar, $pct, ($done / 1MB), ($total / 1MB), ($speed / 1MB)))
+    if ($Final) { [Console]::WriteLine() }
+}
+
+# Downloads the files into "<name>.download" in 4 MB pieces, 8 at a time. One connection over a long
+# distance is slow; several in parallel fill the line. Returns $null when done, else the reason.
+function Get-PackFiles($names) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::DefaultConnectionLimit = 16
+    $piece = 4MB
+    $jobs = [Collections.Generic.List[object]]::new()
+    $total = [long]0
+    try {
+        foreach ($n in $names) {
+            $url = $DllUrl + $n.Replace('\', '/')
+            $req = [Net.HttpWebRequest]::Create($url)
+            $req.Method = 'HEAD'; $req.UserAgent = 'XeSS-MFG'; $req.Timeout = 20000
+            $res = $req.GetResponse(); $size = $res.ContentLength; $res.Close()
+            if ($size -le 0) { return "no size for $n" }
+            $tmp = (Join-Path $Pack $n) + '.download'
+            [void](New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($tmp)) -Force)
+            $fs = [IO.FileStream]::new($tmp, 'Create', 'Write', 'ReadWrite'); $fs.SetLength($size); $fs.Dispose()
+            for ($from = [long]0; $from -lt $size; $from += $piece) {
+                $jobs.Add(@{ Url = $url; File = $tmp; From = $from; To = [Math]::Min($from + $piece, $size) - 1 })
+            }
+            $total += $size
+        }
+    } catch { return $_.Exception.InnerException.Message + $_.Exception.Message }
+
+    $got = [long[]]::new($jobs.Count)           # bytes per piece, written by the workers, read here
+    $work = {
+        param($job, $got, $i)
+        $buf = [byte[]]::new(65536)
+        for ($try = 1; $try -le 4; $try++) {
+            $got[$i] = 0
+            try {
+                $req = [Net.HttpWebRequest]::Create($job.Url)
+                $req.UserAgent = 'XeSS-MFG'; $req.Timeout = 30000; $req.ReadWriteTimeout = 30000
+                $req.AddRange([long]$job.From, [long]$job.To)
+                $res = $req.GetResponse()
+                try {
+                    if ([int]$res.StatusCode -ne 206) { throw 'the server sent the whole file instead of a piece' }
+                    $in = $res.GetResponseStream()
+                    $fs = [IO.FileStream]::new($job.File, 'Open', 'Write', 'ReadWrite')
+                    try {
+                        $fs.Position = $job.From
+                        while (($r = $in.Read($buf, 0, $buf.Length)) -gt 0) { $fs.Write($buf, 0, $r); $got[$i] += $r }
+                    } finally { $fs.Dispose(); $in.Dispose() }
+                } finally { $res.Close() }
+                if ($got[$i] -ne $job.To - $job.From + 1) { throw 'the connection was cut' }
+                return ''
+            } catch {
+                if ($try -eq 4) { return $_.Exception.Message }
+                Start-Sleep -Seconds (2 * $try)
+            }
+        }
+    }
+    $pool = [RunspaceFactory]::CreateRunspacePool(1, 8); $pool.Open()
+    $running = @(for ($i = 0; $i -lt $jobs.Count; $i++) {
+        $ps = [PowerShell]::Create(); $ps.RunspacePool = $pool
+        [void]$ps.AddScript($work).AddArgument($jobs[$i]).AddArgument($got).AddArgument($i)
+        @{ Ps = $ps; Handle = $ps.BeginInvoke() }
+    })
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $err = $null
+    try {
+        do {
+            Start-Sleep -Milliseconds 250
+            $done = [long]0; foreach ($b in $got) { $done += $b }
+            $left = @($running | Where-Object { -not $_.Handle.IsCompleted }).Count
+            Show-Download $done $total ($done / [Math]::Max(0.25, $clock.Elapsed.TotalSeconds)) -Final:($left -eq 0)
+        } while ($left -gt 0)
+        foreach ($r in $running) { $out = "$($r.Ps.EndInvoke($r.Handle))"; if ($out -and -not $err) { $err = $out } }
+    } finally {
+        foreach ($r in $running) { $r.Ps.Dispose() }
+        $pool.Dispose()
+        if ($err) { foreach ($j in $jobs) { Remove-Item -LiteralPath $j.File -Force -ErrorAction SilentlyContinue } }
+    }
+    $err
 }
 
 function Get-Product($p) { try { "$([Diagnostics.FileVersionInfo]::GetVersionInfo($p).ProductName)".Trim() } catch { '' } }

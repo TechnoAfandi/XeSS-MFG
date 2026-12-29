@@ -24,7 +24,8 @@ Three versions, same result
 
 Pack files (first install only)
   The DLLs (OptiScaler, XeSS FG, XeLL, D3D12 Agility, FSR 4.1, DLSS) are not inside the app or the
-  scripts. The first install downloads them once (about 140 MB) from go.technoafandi.com, checks
+  scripts. The first install downloads them once (about 140 MB, 8 connections at once, with a
+  progress bar) from go.technoafandi.com, checks
   each one against a fixed SHA-256 and keeps them in %LOCALAPPDATA%\XeSS-MFG\files. A file that does
   not match is refused. Offline? Put the DLLs next to installer.ps1 in "files" and they are used.
 

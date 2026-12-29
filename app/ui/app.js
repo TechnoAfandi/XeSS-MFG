@@ -54,8 +54,27 @@ function addLog(kind, text) {
   li.scrollIntoView({ block: 'nearest' });
 }
 
+// First-time download of the pack files: one bar that fills, then turns green
+let bar = null;
+function showProgress(m) {
+  if (!bar) {
+    bar = el('li', { className: 'dl' });
+    const track = el('div', { className: 'dl-track' });
+    track.append(el('div', { className: 'dl-fill' }));
+    bar.append(track, el('span', { className: 'dl-text' }));
+    logTarget.append(bar);
+  }
+  const pct = m.total ? Math.floor((100 * m.done) / m.total) : 0;
+  const mb = (b) => (b / 1048576).toFixed(1);
+  bar.querySelector('.dl-fill').style.width = `${pct}%`;
+  bar.querySelector('.dl-text').textContent = `${pct}%    ${mb(m.done)} of ${mb(m.total)} MB    ${mb(m.speed)} MB/s`;
+  bar.scrollIntoView({ block: 'nearest' });
+  if (m.final) { bar.classList.add('dl-done'); bar = null; }
+}
+
 window.api.onEngine((m) => {
   if (m.t === 'log') addLog(m.kind, m.text);
+  if (m.t === 'progress') showProgress(m);
   if (m.t === 'ask') ask(m);
 });
 

@@ -21,6 +21,9 @@ function Write-Note($t)    { $Notes.Add($t); Send-Log 'warn' $t }
 function Write-Bad($t)     { Send-Log 'bad' $t }
 function Write-Dim($t)     { Send-Log 'info' $t }
 function Write-Section($t) { $Notes.Clear(); Send-Log 'section' $t }
+function Show-Download($done, $total, $speed, [switch]$Final) {
+    Send @{ t = 'progress'; done = [long]$done; total = [long]$total; speed = [long]$speed; final = [bool]$Final }
+}
 function Write-Host {
     param([Parameter(Position = 0)]$Object = '', $ForegroundColor, [switch]$NoNewline)
     $script:HostLine += "$Object"

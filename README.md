@@ -40,7 +40,7 @@
 | `XeSS-MFG-<version>.exe` | البرنامج، ملف واحد من غير تثبيت |
 | `XeSS-MFG-Scripts-<version>.zip` | نسخة السكربتات: `Install.bat` (نصّي) و `XeSS MFG Window.bat` (نافذة صغيرة) |
 
-**أول تثبيت** بيحمّل ملفات الـ DLL مرة واحدة (حوالي 140 ميجا) من `go.technoafandi.com`، وكل ملف بيتراجع بـ SHA-256 ثابت قبل استخدامه، والملف اللي مش مطابق بيترفض. الملفات بتتحفظ في `%LOCALAPPDATA%\XeSS-MFG\files`.
+**أول تثبيت** بيحمّل ملفات الـ DLL مرة واحدة (حوالي 140 ميجا) من `go.technoafandi.com` على 8 اتصالات مع بعض وبيظهر شريط تحميل، وكل ملف بيتراجع بـ SHA-256 ثابت قبل استخدامه، والملف اللي مش مطابق بيترفض. الملفات بتتحفظ في `%LOCALAPPDATA%\XeSS-MFG\files`.
 
 ### طريقة التثبيت
 
@@ -87,7 +87,7 @@ From the [latest release](https://github.com/TechnoAfandi/XeSS-MFG/releases/late
 | `XeSS-MFG-<version>.exe` | The app, a single file, no setup |
 | `XeSS-MFG-Scripts-<version>.zip` | The script version: `Install.bat` (text) and `XeSS MFG Window.bat` (small window) |
 
-**The first install** downloads the DLLs once (about 140 MB) from `go.technoafandi.com`. Each file is checked against a fixed SHA-256 before use, and a file that does not match is refused. They are kept in `%LOCALAPPDATA%\XeSS-MFG\files`. Offline? Put the DLLs in the `files` folder next to `installer.ps1` and they are used instead.
+**The first install** downloads the DLLs once (about 140 MB) from `go.technoafandi.com`, over 8 connections at once, with a progress bar. Each file is checked against a fixed SHA-256 before use, and a file that does not match is refused. They are kept in `%LOCALAPPDATA%\XeSS-MFG\files`. Offline? Put the DLLs in the `files` folder next to `installer.ps1` and they are used instead.
 
 ### Install
 

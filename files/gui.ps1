@@ -220,6 +220,25 @@ function Write-Note($t)    { $Notes.Add($t); Add-Log $t 'Sun' }
 function Write-Bad($t)     { Add-Log $t 'Coral' }
 function Write-Dim($t)     { Add-Log $t }
 function Write-Section($t) { $Notes.Clear(); Add-Log $t -Head }
+$DlBar = $null
+function Show-Download($done, $total, $speed, [switch]$Final) {
+    if (-not $script:DlBar) {
+        $row = [Windows.Controls.StackPanel]::new(); $row.Margin = '18,4,0,6'
+        $pb = [Windows.Controls.ProgressBar]::new()
+        $pb.Height = 10; $pb.Maximum = 100; $pb.BorderThickness = 0
+        $pb.Foreground = $Win.FindResource('Sun'); $pb.Background = $Win.FindResource('Ink')
+        $tx = [Windows.Controls.TextBlock]::new(); $tx.Margin = '0,5,0,0'; $tx.Foreground = $Win.FindResource('Soft')
+        $row.Children.Add($pb) | Out-Null; $row.Children.Add($tx) | Out-Null
+        $Ui.Log.Children.Add($row) | Out-Null
+        $script:DlBar = @{ Bar = $pb; Text = $tx }
+    }
+    $pct = if ($total -gt 0) { [int][Math]::Floor(100 * $done / $total) } else { 0 }
+    $DlBar.Bar.Value = $pct
+    $DlBar.Text.Text = '{0}%    {1:N1} of {2:N1} MB    {3:N1} MB/s' -f $pct, ($done / 1MB), ($total / 1MB), ($speed / 1MB)
+    if ($Final) { $DlBar.Bar.Foreground = $Win.FindResource('Mint'); $script:DlBar = $null }
+    $Ui.LogScroll.ScrollToEnd()
+    Update-Screen
+}
 function Write-Host {
     param([Parameter(Position = 0)]$Object = '', $ForegroundColor, [switch]$NoNewline)
     $script:HostLine += "$Object"

@@ -80,6 +80,12 @@ main { min-width: 0; min-height: 0; }
 .log .warn::before { background: var(--face); }
 .log .bad::before { background: var(--bad); }
 .log .info { color: var(--soft); }
+.log li.dl::before { background: var(--face); }
+.log li.dl-done::before { background: var(--good); }
+.dl-track { height: 10px; margin: 7px 0 5px; border-radius: 5px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.dl-fill { width: 0; height: 100%; border-radius: inherit; background: var(--face); transition: width 0.25s linear; }
+.dl-done .dl-fill { background: var(--good); }
+.dl-text { color: var(--soft); font-variant-numeric: tabular-nums; white-space: pre; }
 .log .section { padding: 10px 0 2px; font: 500 16px Changa, "Segoe UI", sans-serif; }
 .log .section::before { display: none; }
 
